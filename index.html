@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Source+Serif+4:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <title>Arqueología Medial de la Música Visual</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #14110f;
+            --bg-overlay: #191512;
+            --panel-bg: #211b17;
+            --panel-bg-2: #2a221d;
+            --text-main: #e8dcc6;
+            --text-muted: #a9967d;
+            --text-soft: #c9b89d;
+            --accent: #b46a2f;
+            --accent-hover: #cf8a4e;
+            --accent-2: #7a4a2b;
+            --highlight: #d6b36a;
+            --border-color: #4f4032;
+            --border-strong: #6c5843;
+            --shadow-dark: rgba(0,0,0,0.38);
+            --shadow-warm: rgba(180,106,47,0.12);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: "Source Serif 4", serif;
+            background:
+                radial-gradient(circle at top, rgba(180,106,47,0.08), transparent 32%),
+                linear-gradient(180deg, #17120f 0%, #120f0d 100%);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 24px;
+            max-width: 940px;
+            padding: 18px 20px 6px 20px;
+        }
+
+        h1 {
+            font-family: "Cormorant Garamond", serif;
+            font-size: clamp(2rem, 1.4rem + 2vw, 3.2rem);
+            margin: 0 0 10px 0;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            color: var(--highlight);
+            text-shadow: 0 1px 0 rgba(255,255,255,0.05);
+        }
+
+        header p {
+            color: var(--text-muted) !important;
+            font-family: "IBM Plex Sans", sans-serif;
+            font-size: 0.96rem !important;
+            line-height: 1.6;
+            max-width: 76ch;
+            margin: 0 auto !important;
+        }
+
+        #timeline-container,
+        #details-panel {
+            width: 100%;
+            max-width: 1000px;
+            background:
+                linear-gradient(180deg, rgba(255,255,255,0.015), rgba(0,0,0,0.08)),
+                var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,0.03),
+                0 10px 26px var(--shadow-dark);
+            box-sizing: border-box;
+        }
+
+        #timeline-container {
+            padding: 20px;
+            margin-bottom: 20px;
+            overflow-x: auto;
+            position: relative;
+        }
+
+        .domain, .tick line {
+            stroke: var(--border-color);
+        }
+
+        .tick text {
+            fill: var(--text-muted);
+            font-size: 12px;
+            font-family: "IBM Plex Sans", sans-serif;
+        }
+
+        .node {
+            fill: #8e5d38;
+            stroke: #201914;
+            stroke-width: 2px;
+            cursor: pointer;
+            transition: fill 0.2s ease, stroke 0.2s ease, opacity 0.2s ease, filter 0.2s ease;
+        }
+
+        .node:hover {
+            fill: var(--accent-hover);
+            filter: drop-shadow(0 0 5px rgba(214,179,106,0.18));
+        }
+
+        .node.active {
+            fill: var(--highlight);
+            stroke: #f1e2c4;
+        }
+
+        .node:focus-visible {
+            stroke: #f1e2c4;
+            stroke-width: 3px;
+            outline: none;
+        }
+        
+        .tooltip {
+            position: absolute;
+            background: rgba(30, 23, 18, 0.96);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 6px 18px rgba(0,0,0,0.28);
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-family: "IBM Plex Sans", sans-serif;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        #details-panel {
+            padding: 30px;
+            min-height: 350px;
+        }
+
+        #patent-header {
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 15px;
+        }
+
+        #patent-year-author {
+            font-family: "Cormorant Garamond", serif;
+            color: var(--highlight);
+            font-weight: 600;
+            font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+            letter-spacing: 0.02em;
+            margin: 0 0 5px 0;
+        }
+
+        #patent-ref {
+            color: var(--text-muted);
+            font-size: 0.92rem;
+            margin: 0;
+            line-height: 1.55;
+            font-family: "IBM Plex Sans", sans-serif;
+        }
+
+        #patent-gallery {
+            display: none;
+            margin-bottom: 24px;
+        }
+
+        #patent-main-image-wrap {
+            margin-bottom: 12px;
+        }
+
+        #patent-main-image {
+            display: block;
+            width: 100%;
+            max-width: 760px;
+            max-height: 420px;
+            object-fit: contain;
+            border-radius: 8px;
+            border: 1px solid var(--border-strong);
+            background:
+                radial-gradient(circle at center, rgba(255,255,255,0.02), transparent 55%),
+                #181310;
+            box-shadow:
+                inset 0 0 0 1px rgba(214,179,106,0.04),
+                0 10px 24px rgba(0,0,0,0.3);
+            filter: sepia(0.12) contrast(1.04) brightness(0.96);
+        }
+
+        #patent-image-caption {
+            margin: 10px 0 0 0;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            line-height: 1.4;
+            word-break: break-word;
+            font-family: "IBM Plex Sans", sans-serif;
+        }
+
+        #patent-thumbnails {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .thumb-btn {
+            padding: 0;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            overflow: hidden;
+            background: linear-gradient(180deg, #2a221d, #1e1814);
+            cursor: pointer;
+            transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .thumb-btn:hover {
+            transform: translateY(-1px);
+            border-color: var(--accent-hover);
+        }
+
+        .thumb-btn.active {
+            border-color: var(--accent-hover);
+            box-shadow: 0 0 0 1px rgba(214,179,106,0.22);
+        }
+
+        .thumb-btn img {
+            display: block;
+            width: 88px;
+            height: 64px;
+            object-fit: cover;
+            filter: sepia(0.18) contrast(1.03) brightness(0.94);
+        }
+
+        .tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .tab-btn {
+            background: linear-gradient(180deg, #2b241e, #211b17);
+            border: 1px solid var(--border-color);
+            color: var(--text-soft);
+            padding: 8px 16px;
+            border-radius: 999px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-family: "IBM Plex Sans", sans-serif;
+            transition: all 0.2s ease;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
+        }
+
+        .tab-btn:hover {
+            border-color: var(--accent-hover);
+            color: var(--highlight);
+            transform: translateY(-1px);
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(180deg, #a56232, #744222);
+            border-color: var(--accent-hover);
+            color: #f8ead2;
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,0.1),
+                0 0 0 1px rgba(214,179,106,0.16);
+        }
+
+        #tab-content {
+            font-size: 1.05rem;
+            line-height: 1.72;
+            color: var(--text-main);
+            background:
+                linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.12)),
+                rgba(0,0,0,0.18);
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 3px solid var(--accent);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.02);
+            transition: opacity 0.15s ease;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: var(--text-muted);
+            font-style: italic;
+            margin-top: 50px;
+            font-family: "IBM Plex Sans", sans-serif;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 14px;
+            }
+
+            #timeline-container,
+            #details-panel {
+                padding: 18px;
+            }
+
+            .tab-btn {
+                width: 100%;
+                justify-content: center;
+            }
+
+            #patent-main-image {
+                max-height: 320px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Instrumentos Históricos de Música Visual</h1>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin:0;">Selecciona un nodo en la línea de tiempo para explorar los mecanismos técnicos y su traducción material.</p>
+    </header>
+
+    <div id="timeline-container"></div>
+    <div class="tooltip" id="tooltip"></div>
+
+    <div id="details-panel">
+        <div id="default-message" class="empty-state">Haz clic en un marcador temporal para cargar los datos de la patente.</div>
+        
+        <div id="patent-content" style="display: none;">
+            <div id="patent-header">
+                <h2 id="patent-year-author"></h2>
+                <p id="patent-ref"></p>
+            </div>
+            
+            <div id="patent-gallery">
+                <div id="patent-main-image-wrap">
+                    <img id="patent-main-image" src="" alt="Imagen de la patente">
+                    <p id="patent-image-caption"></p>
+                </div>
+                <div id="patent-thumbnails"></div>
+            </div>
+
+            <div class="tabs">
+                <button class="tab-btn active" data-target="keywords">Palabras Clave</button>
+                <button class="tab-btn" data-target="objective">Objetivo</button>
+                <button class="tab-btn" data-target="technology">Núcleo Tecnológico</button>
+                <button class="tab-btn" data-target="loutek">Potencial Loutek</button>
+                <button class="tab-btn" data-target="hybridization">Hibridación Interactiva</button>
+                <button class="tab-btn" data-target="methodology">Aportes Metodológicos</button>
+            </div>
+            <div id="tab-content"></div>
+        </div>
+    </div>
+
+    <script>
+        const patentData = [
+            {
+                "year": 1877,
+                "author": "Bainbridge Bishop",
+                "reference": "Patente estadounidense US186298, publicada el 16 de enero de 1877. Título: \"Mejora en accesorios para instrumentos musicales de teclado\".",
+                "keywords": "Tipificación color-sonido, vidrios de colores, persianas móviles, teclado acoplado, pantalla translúcida.",
+                "objective": "Exhibir visualmente colores correspondientes a las notas ejecutadas en un instrumento de teclado.",
+                "technology": "Mecanismo que acopla teclas a bielas y cigüeñales para levantar persianas frente a vidrios de colores iluminados. Pantallas translúcidas y una semiopaca modifican el color general y el volumen lumínico según la dinámica y tonalidad sonora.",
+                "loutek": "Altamente viable para reconstrucción material mediante el hackeo de teclados recuperados, varillas, bisagras, persianas artesanales y filtros domésticos, reactivando el principio físico de abrir mecánicamente ventanas cromáticas ante pulsos de presión.",
+                "hybridization": "Propone emular el mapeo nota-color convirtiendo eventos MIDI en activadores de capas cromáticas en software (Max/MSP o p5.js), traduciendo el control físico del pedal y las mezclas de semitonos en algoritmos de opacidad y mezcla digital.",
+                "methodology": "Ofrece un modelo histórico de transducción audiovisual analógica útil para diseñar instalaciones interactivas que visibilicen la mecánica de la sinestesia en vez de ocultarla. Aporta una lógica clara de mapeo cromático y modulación expresiva para interfaces físicas.",
+                "images": [
+                    "imagenes/bishop-1877-1.png",
+                    "imagenes/bishop-1877-2.png"
+                ]
+            },
+            {
+                "year": 1895,
+                "author": "Alexander Wallace Rimington",
+                "reference": "Patente estadounidense US547359, publicada el 1 de octubre de 1895. Título: \"Método y aparato para producir efectos de color\".",
+                "keywords": "Música de color, teclado, diafragmas, haces convergentes, espectro prismático.",
+                "objective": "Traducir composiciones musicales en efectos variables de luz y color proyectados sobre una pantalla u objeto común.",
+                "technology": "Un teclado acciona, mediante rastreadores, rodillos y alambres, series de diafragmas móviles frente a aperturas iluminadas. Lentes y condensadores proyectan haces convergentes a través de filtros cromáticos, combinándolos dinámicamente sobre una misma zona.",
+                "loutek": "Reconstruible mediante el hackeo de lámparas potentes, filtros de color, diafragmas opacos caseros y lentes recicladas. Su lógica de superposición sobre una superficie común permite experimentar con soportes móviles, dibujos y transparencias hechas a mano.",
+                "hybridization": "Permite programar un sistema audiovisual digital donde las notas disparen capas cromáticas superpuestas. Los \"diafragmas de efecto variable\" de la patente pueden emularse como máscaras vectoriales, buffers desplazables y controles de transparencia en entornos de código creativo.",
+                "methodology": "Proporciona una metodología rigurosa para concebir la composición audiovisual como una partitura ejecutable de color, ritmo e intensidad. Su enfoque expande la experimentación contemporánea en notación cromática aplicada a la performance y el diseño lumínico escénico.",
+                "images": [
+                    "imagenes/rimington-1895-1.png",
+                    "imagenes/rimington-1895-2.png",
+                    "imagenes/rimington-1895-3.png",
+                    "imagenes/rimington-1895-4.png",
+                    "imagenes/rimington-1895-5.png"
+                ]
+            },
+            {
+                "year": 1901,
+                "author": "James M. Loring",
+                "reference": "Patente estadounidense US667541, publicada el 5 de febrero de 1901. Título: \"Cromoscopio musical\".",
+                "keywords": "Cromoscopio musical, circuito eléctrico por tecla, bombillas de color, escala diacrómica, espejos de mezcla.",
+                "objective": "Exhibir colores sincronizados con la ejecución de las teclas de un instrumento musical mediante activación eléctrica.",
+                "technology": "Circuitos abiertos por tecla que se cierran cuando varillas con bloques y resortes de contacto físico desvían corriente eléctrica hacia electroimanes, armaduras y bombillas exteriores asociadas a cada nota.",
+                "loutek": "Ideal para proyectos de hardware abierto y circuit bending usando teclados recuperados, microinterruptores, cableado básico, focos de color y espejos reciclados, preservando la activación eléctrica analógica original por contacto directo.",
+                "hybridization": "Propone emular el sistema mapeando datos MIDI para disparar colores espectrales y gradaciones de brillo. Las reglas históricas de correspondencia entre escala diatónica y diacrómica sirven para codificar algoritmos de mezcla cromática digital en alteraciones de semitono.",
+                "methodology": "Aporta un modelo metodológico claro de transducción audiovisual discreta y directa. Su estructura es altamente transferible para diseñar instalaciones intermediales que conecten música, óptica y escenografía, aplicable tanto de manera artística como pedagógica.",
+                "images": [
+                    "imagenes/loring-1901-1.png"
+                ]
+            },
+            {
+                "year": 1919,
+                "author": "Charles F. Wilcox",
+                "reference": "Patente estadounidense US1323943, publicada el 2 de diciembre de 1919. Título: \"Método para producir composiciones musicales a través del medio del color\".",
+                "keywords": "Película transparente continua, escala de colores, lámpara de proyección, efecto de cambio de color rítmico, sincronismo con fonógrafo y pianola.",
+                "objective": "Traducir música en color rítmico proyectado mediante una película continua y transparente sincronizada con la duración de las notas.",
+                "technology": "Fijación de una escala cromática sobre una película transparente continua con bordes perforados que avanza en un proyector común. El tiempo de cada nota equivale a su longitud física en el soporte; los semitonos se logran mezclando colores adyacentes.",
+                "loutek": "Altamente reconstruible de forma experimental usando tiras de acetato transparentes coloreadas a mano, arrastres motorizados simples y fuentes de luz recuperadas. Encarna el principio de fabricar un aparato audiovisual con tecnologías comunes de descarte.",
+                "hybridization": "El algoritmo lógico puede programarse en Max/MSP, p5.js o GLSL para generar una banda temporal de color continuo a velocidad regular, aplicando técnicas de interpolación gráfica para transiciones ligadas y automatizando silencios con fotogramas negros.",
+                "methodology": "Establece un método preciso para transformar composiciones sonoras en partituras materiales de color-tiempo. Funciona como un protocolo intermedial de sincronización de código abierto al coordinar proyectores, audio y movimiento bajo un régimen de velocidad común.",
+                "images": [
+                    "imagenes/wilcox-1919-1.png",
+                    "imagenes/wilcox-1919-2.png",
+                    "imagenes/wilcox-1919-3.png"
+                ]
+            },
+            {
+                "year": 1919,
+                "author": "Henry Fitch Taylor",
+                "reference": "Patente estadounidense US1308512, publicada el 1 de julio de 1919. Título: \"Medios para determinar combinaciones de colores\".",
+                "keywords": "Espectro solar, escala cromática, aberturas de máscara, armonía de color, divisiones de Fraunhofer.",
+                "objective": "Determinar combinaciones armónicas de colores correlacionando los intervalos de la escala cromática musical con áreas específicas del espectro solar.",
+                "technology": "Una banda desplazable con el espectro solar combinada con máscaras fijas que poseen aberturas espaciadas según intervalos armónicos musicales. Al mover la banda, las ranuras revelan combinaciones análogas a acordes mayores, menores o disminuidos.",
+                "loutek": "Se puede replicar mediante la fabricación artesanal de un dispositivo mecánico de cartón, láminas plásticas o metal delgado recortado. La banda espectral se resuelve con papel translúcido o acetato pintado acoplado a tambores y perillas de descarte mecánico.",
+                "hybridization": "Su lógica es ideal para crear herramientas web o parches en Jitter/p5.js donde máscaras virtuales revelen armonías de color en tiempo real. Puede conectarse a un teclado MIDI para que la ejecución de acordes mueva dinámicamente las ventanas sobre un gradiente digital.",
+                "methodology": "Proporciona un método sistemático para traducir la teoría armónica musical en una interfaz física de selección cromática. Su diseño inclusivo propone un modelo metodológico excelente para la mediación, el aprendizaje estético y la creación de partituras visuales.",
+                "images": [
+                    "imagenes/Taylor-1919-1.png", 
+                    "imagenes/Taylor-1919-2.png",
+                    "imagenes/Taylor-1919-3.png"
+                ]
+            },
+            {
+                "year": 1921,
+                "author": "Alexander Burnett Hector",
+                "reference": "Patente estadounidense US1388706, publicada el 23 de agosto de 1921. Título: \"Aparato para producir música de color\".",
+                "keywords": "Mecanismo de teclas de piano, contacto de copa de mercurio, relés magnéticos, acoplador de octavas, proyección de fluidos.",
+                "objective": "Producir música de color y efectos espectaculares mediante circuitos accionados por teclas musicales, permitiendo efectos sostenidos, octavados y de proyección lumínica sobre fluidos en movimiento.",
+                "technology": "Convierte el movimiento de la tecla en cierres eléctricos. Una extensión acciona la báscula, el martillo avanza y la palanca de contacto cae en una copa de mercurio cerrando el circuito de la lámpara. Un tablero de acoplamiento articulado con palancas y ejes de cremallera permite octavar mediante el pedal de sostenido, usando relés magnéticos temporizados.",
+                "loutek": "Alto potencial de reconstrucción material hackeando teclados analógicos en desuso, reemplazando las copas de mercurio con microinterruptores seguros o contactos caseros de cobre, y sustituyendo las boquillas y tuberías de fluidos por bombas de agua de acuario o vaporizadores domésticos de bajo costo.",
+                "hybridization": "Propone emular el sistema en Max/MSP o p5.js mapeando notas MIDI para activar canales cromáticos. El \"elemento de temporización\" de los relés se traduce en generadores de envolventes o delays visuales, mientras que la proyección de fluidos se recrea mediante shaders volumétricos o sistemas de partículas que respondan dinámicamente al pedal de sostenido virtual.",
+                "methodology": "Proporciona un esquema metodológico para el codiseño cinético que integra el gesto instrumental, la conmutación eléctrica y la proyección sobre materia atmosférica. Demuestra de forma propositiva que la música de color puede estructurarse como una ingeniería rigurosa de correspondencias físicas y espaciales.",
+                "images": [
+                    "imagenes/hector-1921-1.png",
+                    "imagenes/hector-1921-2.png"
+                ]
+            },
+            {
+                "year": 1921,
+                "author": "Mary Hallock-Greenewalt",
+                "reference": "Patente estadounidense US1385944, publicada el 26 de julio de 1921. Título: \"Notación para indicar efectos de iluminación\".",
+                "keywords": "Notación lumínica, intensidad, color, sucesión temporal, acompañamiento musical.",
+                "objective": "Proveer una partitura operativa para indicar secuencias de luz y color en relación temporal con la música o como despliegue visual independiente.",
+                "technology": "Sistema de escritura simbólica que traduce intensidad, color, duración y mezcla de luz en figuras rectangulares, líneas ahorquilladas, puntos verticales y marcas de compás para guiar la ejecución manual de efectos lumínicos.",
+                "loutek": "Su naturaleza abierta permite materializarla mediante consolas de control manual de diseño propio con potenciómetros y selectores mecánicos simples, mapeando la simbología gráfica hacia fuentes de luz y filtros físicos de color manipulados en tiempo real.",
+                "hybridization": "Invita a desarrollar partituras digitales interactivas o interfaces gráficas de usuario (GUI) donde los símbolos discretos de incremento, decremento y fusión cromática controlen algoritmos de brillo y mezcla RGB mediante programación visual o la fragmentación de shaders.",
+                "methodology": "Proporciona una metodología rigurosa para independizar y escribir la luz como un parámetro compositivo autónomo (tiempo, clímax, fusión). Es un valioso antecedente para la creación de partituras intermediales aplicables a instalaciones y performances híbridas.",
+                "images": [
+                    "imagenes/greenewalt-1921-1.png",
+                    "imagenes/greenewalt-1921-2.png",
+                    "imagenes/greenewalt-1921-3.png" 
+                ]
+            },
+            {
+                "year": 1922,
+                "author": "Alexander Burnett Hector",
+                "reference": "Patente estadounidense US1432552, publicada el 17 de octubre de 1922. Título: \"Producción de música de color y otros efectos luminosos y aparato para ello\".",
+                "keywords": "Escala de colores, espectro solar normal, registros de órgano, lámparas eléctricas coloreadas, progresión geométrica.",
+                "objective": "Generar música de color y efectos lumínicos mediante escalas cromáticas controladas por teclas y registros de instrumentos, con intensidades lumínicas proporcionales bajo una progresión geométrica.",
+                "technology": "Conecta teclas y registros de órgano a dispositivos lumínicos para ordenar los colores según el espectro solar. Vástagos bajo el teclado cierran contactos de tiras metálicas sobre soportes aislantes para encender lámparas por tecla; los registros accionan contactos que seleccionan bancos de lámparas variando su potencia en bujías, reflectores y grosor del filamento.",
+                "loutek": "Altamente viable para replicar de forma analógica usando interruptores mecánicos, pletinas metálicas recuperadas y soportes aislantes caseros (madera o acrílico). Los bancos de lámparas de filamento variable se pueden sustituir por bombillas comerciales de diferentes vatios o arreglos de luces de descarte controlados por selectores manuales.",
+                "hybridization": "Invita a diseñar un entorno informático (Jitter o GLSL) donde los valores de color sigan la progresión geométrica exponencial de las tablas históricas. La arquitectura de control por capas se emula mapeando las teclas a variables cromáticas y los registros virtuales a multiplicadores de brillo o matrices de luces independientes, replicando la lógica de los relés maestros.",
+                "methodology": "Aporta un método sistemático para estructurar la correlación entre espectro, registro, volumen sonoro y comportamiento de la luz mediante matrices numéricas. Sirve como matriz conceptual para instalaciones donde la traducción sinestésica de la intensidad musical debe ser rigurosa y geométricamente proporcional.",
+                "images": [
+                    "imagenes/hector-1922-1-US1432552.png",
+                    "imagenes/hector-1922-2-US1432552.png",
+                    "imagenes/hector-1922-3-US1432552.png",
+                    "imagenes/hector-1922-4-US1432552.png",
+                    "imagenes/hector-1922-5-US1432552.png"
+                ]
+            },
+            {
+                "year": 1922,
+                "author": "Alexander Burnett Hector",
+                "reference": "Patente estadounidense US1432553, publicada el 17 de octubre de 1922. Título: \"Producción de música de color y otros efectos luminosos y aparato para ello\".",
+                "keywords": "Doble arcoíris, contactos de interruptor de pianola, fuelles auxiliares, medios de variación de voltaje, dispositivos de exhibición de color.",
+                "objective": "Producir efectos cromáticos basados en una escala derivada del doble arcoíris mediante un sistema electromecánico que sincroniza notas, color e intensidad de la luz.",
+                "technology": "Configura lámparas en paralelo controladas por cierres de circuito por tecla, ordenadas según el doble arcoíris (violetas en los extremos, rojos al centro). Integra tres puntos de conmutación (mecanismo neumático de pianola, interruptores bajo la tecla y contactos de resorte activados por el percutor posterior), modulando la intensidad mediante fuelles auxiliares, reóstatos e interruptores electromagnéticos.",
+                "loutek": "Excelente para experimentación en tinkering mediante la fabricación de interruptores de ballesta o contactos de resorte caseros sobre madera. Los fuelles mecánicos y reóstatos originales pueden sustituirse por potenciómetros deslizantes artesanales o mecanismos de fuelle reciclados para alterar físicamente la resistencia eléctrica de lámparas domésticas.",
+                "hybridization": "Permite programar un algoritmo interactivo donde el mapeo posicional de los colores emule la simetría del doble arcoíris. El comportamiento de los fuelles y el reóstato se traduce digitalmente vinculando la amplitud o presión del sonido al control de un atenuador de voltaje virtual, gobernando la opacidad de los colores en un flujo escalonado.",
+                "methodology": "Entrega una metodología clara para enlazar el gesto físico-neumático y la energía eléctrica con la modulación lumínica. Funciona como modelo intermedial para proyectos que busquen traducir variaciones físicas de presión y dinámica sonora en cambios proporcionales de intensidad visual a través de circuitos discretos.",
+                "images": [
+                    "imagenes/hector-1922-1-US1432553.png",
+                    "imagenes/hector-1922-2-US1432553.png",
+                    "imagenes/hector-1922-3-US1432553.png",
+                    "imagenes/hector-1922-4-US1432553.png"
+                ]
+            },
+            {
+                "year": 1923,
+                "author": "Maud Maple Miles",
+                "reference": "Patente estadounidense US1460264, publicada el 26 de junio de 1923. Título: \"Aparato para exhibir colores\".",
+                "keywords": "Cinta de escala de colores, máscaras armónicas, peines de contacto, exhibición melódica de color, sensibilidad retiniana.",
+                "objective": "Visualizar y combinar colores en relaciones análogas a las notas y armonías de una escala musical.",
+                "technology": "Escala cromática sobre una cinta móvil dentro de un bastidor con tambores de bobinado; máscaras intercambiables con aberturas exponen intervalos armónicos. Una caja con vidrios de colores usa peines de contacto eléctricos para encender lámparas en grupos combinados.",
+                "loutek": "Excelente para proyectos de tinkering usando cajas de madera ventiladas, acetatos o cintas de papel pintadas a mano y rodillos mecánicos simples. Los peines de contacto pueden fabricarse de forma artesanal con pletinas de cobre o interruptores de descarte mecánico.",
+                "hybridization": "Propone emular la cinta cromática y las máscaras armónicas virtuales como un sistema digital deslizante en p5.js o Jitter. Los peines de contacto eléctricos pueden traducirse en disparadores de eventos para combinaciones armónicas simultáneas o secuencias melódicas desde un teclado.",
+                "methodology": "Ofrece un marco metodológico para codificar el color basándose en intervalos musicales y sensibilidad retiniana. Aporta tres estrategias operativas (selección por máscara, conmutación por peines y despliegue melódico) útiles para estructurar e interpretar composiciones cromáticas.",
+                "images": [
+                    "imagenes/miles-1923-1.png"
+                ]
+            },
+            {
+                "year": 1924,
+                "author": "Mary Hallock Greenewalt",
+                "reference": "Patente estadounidense US1481132, publicada el 15 de enero de 1924. Título: \"Método y medios para asociar luz y música\".",
+                "keywords": "Música perforada, regulador de voltaje, iluminación sincronizada, pantallas de color, iluminación por inundación.",
+                "objective": "Asociar luz, sombra e intensidad cromática con sonidos musicales para complementar de forma emocional la audición mediante la visión.",
+                "technology": "Una hoja perforada activa circuitos de lámparas y un regulador de voltaje coordinado con la música. Motores, contactos deslizantes, resistencias, pantallas coloreadas y películas translúcidas móviles modifican gradualmente el brillo, la sombra y el color.",
+                "loutek": "Altamente viable para reconstrucción material mediante el hackeo de lámparas incandescentes, atenuadores (dimmers) caseros, motores recuperados y películas plásticas coloreadas, adaptando un mecanismo de pianola o rodillos de desecho para automatizar físicamente la secuencia.",
+                "hybridization": "Propone emular la hoja perforada como un secuenciador digital y el regulador como curvas de automatización continua en Max/MSP o p5.js. Las películas móviles pueden programarse como buffers visuales o texturas dinámicas controladas por datos MIDI para recrear la iluminación por inundación.",
+                "methodology": "Aporta un modelo de diseño paramétrico que vincula nota, atmósfera, intensidad y velocidad de cambio. Ofrece una metodología clara para traducir la dinámica y expresión sonora en variaciones ambientales inmersivas controladas a distancia por el intérprete.",
+                "images": [
+                    "imagenes/greenewalt-1924-1.png",
+                    "imagenes/greenewalt-1924-2.png",
+                    "imagenes/greenewalt-1924-3.png"
+                ]
+            },
+            {
+                "year": 1924,
+                "author": "Alexander E. O. Munsell",
+                "reference": "Patente estadounidense US1484795, publicada el 26 de febrero de 1924. Título: \"Piano de color\".",
+                "keywords": "Tablero de colores, interruptores de teclado, matiz-croma-valor, matices complementarios, muestras iluminadas selectivamente.",
+                "objective": "Exhibir rápida y selectivamente cualquier color o grupo de colores para su comparación, análisis y estudio cromático interactivo.",
+                "technology": "Un tablero con compartimentos de muestras cromáticas o paneles de vidrio coloreado asociados a bombillas controlables individualmente mediante un teclado de botones de presión. Elementos deslizables en canales cierran circuitos eléctricos mediante resortes de contacto.",
+                "loutek": "Propone un ensamble analógico simple utilizando compartimentos de cartón o madera, transparencias de acetato o papel coloreado pegado sobre vidrio y bombillas domésticas. El teclado se puede hackear usando interruptores de presión comerciales o contactos de cobre improvisados sobre rieles deslizantes.",
+                "hybridization": "Invita a programar una interfaz interactiva (en p5.js o Max/MSP) que recree el sistema Munsell (matiz, croma, valor) como una matriz de celdas digitales interactiva. Rieles físicos o potenciómetros deslizantes reales pueden mapearse por USB para reordenar dinámicamente las secuencias cromáticas en pantalla.",
+                "methodology": "Ofrece un esquema metodológico para espacializar la teoría del color de forma temporal y performativa. Sirve de guía para estructurar laboratorios de investigación-creación y herramientas pedagógicas interactivas donde la comparación de matices se ejecute a través de una interfaz física inspirada en el piano.",
+                "images": [
+                    "imagenes/munsell-1924-1.png",
+                    "imagenes/munsell-1924-2.png"
+                ]
+            },
+            {
+                "year": 1926,
+                "author": "Arthur C. Vinageras",
+                "reference": "Patente estadounidense US1577854, publicada el 23 de marzo de 1926. Título: \"Cromopiano\".",
+                "keywords": "Cromomúsica, ruedas de color, discos de diafragma obturador, escala espectral, puntos de luz coloreada.",
+                "objective": "Proyectar notas y acordes de color armonizados como música mediante luz, ruedas cromáticas y control mecánico-óptico.",
+                "technology": "Proyector con una salida central y una fila circular de salidas con lentes, ruedas de color y discos de diafragma obturador. Se acciona mediante cremalleras, piñones, sectores, palancas y teclas principales acopladas a teclas auxiliares, controlando área y duración.",
+                "loutek": "Altamente idóneo para el hackeo de hardware óptico mediante la construcción de ruedas de color y obturadores con discos de cartón o plástico recortados. Los mecanismos de piñón y cremallera y las manivelas se pueden replicar con juguetes mecánicos o piezas de desecho mecánico.",
+                "hybridization": "Permite programar un sistema audiovisual con capas de color rotatorias virtuales y diafragmas variables en entornos de código creativo. Las veintiuna divisiones de la escala espectral descrita se pueden codificar en un shader de GLSL para proyectar e interpretar de forma dinámica los puntos luminosos.",
+                "methodology": "Aporta un método de transcripción sistemática para sustituir una partitura musical por una cromomusical. Su valor radica en integrar la proyección óptica, el acompañamiento coreográfico y la enseñanza de la ornamentación policromática bajo reglas cinéticas y geométricas estrictas.",
+                "images": [
+                    "imagenes/vinageras-1926-1.png",
+                    "imagenes/vinageras-1926-2.png",
+                    "imagenes/vinageras-1926-3.png",
+                    "imagenes/vinageras-1926-4.png",
+                    "imagenes/vinageras-1926-5.png"
+                ]
+            },
+            {
+                "year": 1926,
+                "author": "Wilhelm Schmeer",
+                "reference": "Patente estadounidense US1578373, publicada el 30 de marzo de 1926. Título: \"Instrumento de teclado para ejecutar música de color\".",
+                "keywords": "Discos de color, ranura oblonga, brazos oscilantes, compuerta de solenoide, abertura de proyección.",
+                "objective": "Ejecutar música de color logrando una sucesión continua y cerrada de efectos cromáticos visibles concentrados en un mismo punto de salida.",
+                "technology": "Teclas acopladas a palancas de doble brazo y varillas de transmisión que desplazan marcos con discos de color transparentes hacia una ranura oblonga única. El contacto eléctrico activa un solenoide cuyo núcleo opera una palanca acodada para abrir automáticamente una compuerta obturadora.",
+                "loutek": "Altamente reconstruible mediante el hackeo de un teclado mecánico viejo para mover brazos oscilantes artesanales hechos de alambre o madera. Los discos transparentes pueden cortarse de acrílico reciclado pintado y la compuerta electromecánica se activa adaptando pequeños solenoides de desecho.",
+                "hybridization": "Sugiere emular el sistema digitalmente concentrando múltiples fuentes visuales en una sola ventana de proyección central. En entornos de código como Jitter, los eventos de teclado controlan la traslación y superposición exacta de capas cromáticas sin dejar espacios vacíos, replicando la compuerta mediante máscaras lógicas.",
+                "methodology": "Aporta una metodología para unificar eventos cromáticos en un punto óptico focalizado, evitando la dispersión espacial. Es un modelo operativo valioso para performances audiovisuales que buscan resolver la continuidad perceptiva del color a través de una lógica compositiva de teclado y obturación física.",
+                "images": [
+                    "imagenes/schmeer-1926-1.png"
+                ]
+            },
+            {
+                "year": 1927,
+                "author": "Hazel H. Adler",
+                "reference": "Patente estadounidense US1651860, publicada el 6 de diciembre de 1927. Título: \"Dispositivo para seleccionar colores\".",
+                "keywords": "Carta de colores, armonización de colores, máscaras, neutros y mezclas, escala musical cromática.",
+                "objective": "Permitir la selección mecánica y asistida de combinaciones armónicas de color, especialmente aplicables a procesos de diseño e impresión.",
+                "technology": "Carta cromática lineal dispuesta en cuatro filas de diferentes tonos que repite rangos del espectro. Una máscara con aberturas usa tiras deslizantes para exponer tríadas equivalentes a acordes mayores o menores, sumando franjas de neutros creadas por sobreimpresión.",
+                "loutek": "Máxima viabilidad loutek al tratarse de un dispositivo puramente gráfico-mecánico. Se reconstruye fácilmente mediante plantillas impresas o pintadas a mano, utilizando máscaras y tiras deslizantes de cartón o acetato reciclado para estructurar físicamente las ventanas de selección.",
+                "hybridization": "Propone emular el dispositivo creando una interfaz interactiva basada en web o un parche de software donde máscaras vectoriales aíslen acordes cromáticos. La técnica de sobreimpresión analógica para generar neutros se traduce digitalmente mediante modos de mezcla de capas (blend modes) y opacidad.",
+                "methodology": "Proporciona un método portátil para materializar intervalos de selección cromática basados en la teoría musical. Destaca metodológicamente por su procedimiento para expandir tríadas puras hacia armonías complejas de hasta seis colores mediante la modificación tonal controlada mecánicamente.",
+                "images": [
+                    "imagenes/adler-1927-1.png",
+                    "imagenes/adler-1927-2.png"
+                ]
+            },
+            {
+                "year": 1929,
+                "author": "Alexander Burnett Hector",
+                "reference": "Patente estadounidense US1728860, publicada el 17 de septiembre de 1929. Título: \"Producción de música de color y otros efectos luminosos espectaculares\".",
+                "keywords": "Espiral logarítmica, relés de cierre de circuito de lámparas, interruptor de sostenido, luces pendulares, lámparas de colores controladas por teclado.",
+                "objective": "Expresar visualmente las armonías musicales organizando espacialmente luces de colores controladas por teclado en una disposición de espiral logarítmica.",
+                "technology": "Doce lámparas por octava (vuelta) dispuestas en espiral logarítmica. Al oprimir una tecla, la batería envía corriente por barras y cables hacia un relé que cierra los contactos de la línea principal alimentando las luces. Incluye un interruptor de sostenido y una variante con un retenedor de hierro dulce magnetizado por electroimán, además de montar luces sobre péndulos con juntas universales y brazos telescópicos de tijera.",
+                "loutek": "Altamente propicio para el ensamblaje portátil y la construcción de bajo costo. La estructura helicoidal se puede recrear físicamente con alambre o madera, instalando luces recuperadas sobre péndulos caseros con rótulas mecánicas simples o mecanismos extensibles tipo pantógrafo para activar un diseño escénico dinámico y móvil.",
+                "hybridization": "Se presta para desarrollar simulaciones en entornos de código (p5.js o Max/MSP) que proyecten una espiral logarítmica virtual interactiva, donde cada nota MIDI encienda un nodo espacial. El interruptor de sostenido y el circuito de bloqueo electromecánico se emulan mediante funciones de persistencia (sustain digital), añadiendo trayectorias físicas basadas en ecuaciones de péndulo.",
+                "methodology": "Aporta un método de diseño espacial que trasciende la pantalla estática, vinculando la armonía musical con la geometría matemática y la mecánica del movimiento. Es un referente metodológico valioso para la investigación-creación que explora la espacialización lumínica, la persistencia temporal de los datos y la coreografía de dispositivos físicos.",
+                "images": [
+                    "imagenes/hector-1929-1.png",
+                    "imagenes/hector-1929-2.png",
+                    "imagenes/hector-1929-3.png",
+                    "imagenes/hector-1929-4.png"
+                ]
+            },
+            {
+                "year": 1930,
+                "author": "Thomas Wilfred",
+                "reference": "Patente estadounidense US1749011, publicada el 4 de marzo de 1930. Título: \"Pantalla de proyección lumínica\" (Clavilux).",
+                "keywords": "Proyección lumínica, pantallas de color, lámparas de filamento, objeto tridimensional rotatorio, reflector tubular interno.",
+                "objective": "Proyectar sobre una superficie o cortina efectos variables de luz, sombra y color con evolución formal y patrones de movimiento expresivo.",
+                "technology": "Combina lentes frontales inclinables, fuentes de luz filamentarias móviles, filtros de color deslizantes y un objeto tridimensional rotatorio interpuesto. Añade un reflector tubular interno sin lente para superponer siluetas, distorsiones y movimientos coordinados en pantalla.",
+                "loutek": "Excelente para reconstrucción material mediante el hackeo de motores de baja velocidad (como los de microondas), poleas, cuerdas y contrapesos artesanales. Las siluetas se pueden modelar con plásticos o alambres deformados, modulando la luz con reóstatos caseros y filtros de color manuales.",
+                "hybridization": "Propone emular mecánicas complejas mediante programación gráfica por capas en Max/MSP o p5.js, donde cada función modele el fondo de filamento móvil, la silueta tridimensional rotativa y la lente inclinada. El control se automatiza vinculando las curvas de movimiento a un secuenciador MIDI o arreglos de levas virtuales.",
+                "methodology": "Establece un método de composición intermedial pionero al concebir la luz y la sombra como materia compositiva pura y almacenable. Ofrece un protocolo para articular la improvisación manual con la automatización mecánica, permitiendo registrar, repetir y variar partituras ópticas a voluntad.",
+                "images": [
+                    "imagenes/wilfred-1930-1-US1749011.png",
+                    "imagenes/wilfred-1930-2-US1749011.png",
+                    "imagenes/wilfred-1930-3-US1749011.png"
+                ]
+            },
+            {
+                "year": 1930,
+                "author": "Thomas Wilfred",
+                "reference": "Patente estadounidense US1758589, publicada el 13 de mayo de 1930. Título: \"Pantalla de proyección lumínica\".",
+                "keywords": "Lámpara de filamento, reflector interno cónico ensanchado-estrechado, pantalla patrón multicolor, movimiento oscilante excéntrico, proyección sin lentes.",
+                "objective": "Proyectar composiciones móviles de luz, sombra y color mediante variaciones continuas de patrón óptico, tono y evolución temporal sin usar lentes tradicionales.",
+                "technology": "Una lámpara incandescente filamentaria montada de forma excéntrica gira y oscila frente a reflectores cónicos truncados. Un disco o pantalla patrón coloreada gira a menor velocidad, logrando que los rayos directos y reflejados generen un núcleo brillante rodeado de campos envolventes.",
+                "loutek": "Propone un ensamblaje cinético simple hackeando motores de ventiladores viejos o tocadiscos en desuso para generar las rotaciones desacopladas. Los reflectores cónicos se fabrican con láminas de aluminio pulido de latas de refresco, utilizando filtros coloreados transparentes sobre discos de descarte.",
+                "hybridization": "Invita a emular la proyección sin lentes mediante algoritmos de distorsión polar, transformaciones de coordenadas y texturas radiales en GLSL o p5.js. La clave del software consiste en programar dos relojes internos independientes que reproduzcan la asincronía exacta entre el giro rápido orbital y la rotación lenta de la pantalla patrón.",
+                "methodology": "Ofrece un modelo metodológico de aleatoriedad controlada y desfase temporal para instalaciones cinéticas. Enseña a interpretar variaciones complejas de luz a partir de la geometría física, priorizando la iteración de las trayectorias materiales sobre el renderizado digital tradicional.",
+                "images": [
+                    "imagenes/wilfred-1930-1-US1758589.png",
+                    "imagenes/wilfred-1930-2-US1758589.png"
+                ]
+            },
+            {
+                "year": 1930,
+                "author": "Alexander Burnett Hector",
+                "reference": "Patente estadounidense US1783789, publicada el 2 de diciembre de 1930. Título: \"Aparato para producir música de color u otros efectos luminosos espectaculares\".",
+                "keywords": "Obturadores controlados electromagnéticamente, pantallas de color, diafragma iris, aparato proyector, interruptor de sostenido.",
+                "objective": "Producir música de color mediante un sistema de proyectores modulares equipados con pantallas cromáticas y obturadores electromecánicos accionados directamente desde un teclado.",
+                "technology": "Un proyector por octava con una fuente de luz central, un condensador y un diafragma iris cuya palanca es controlada por un solenoide y un pedal de expresión de tres posiciones. La luz pasa por doce pantallas de color obturadas por compuertas mecánicas conectadas directamente a armaduras de electroimanes independientes por cada nota, eliminando la necesidad de relés intermedios.",
+                "loutek": "Excelente para el hackeo óptico casero. Se puede construir un proyector modular por octava usando una sola lámpara potente en una carcasa reciclada, fabricando de forma artesanal el diafragma iris y las compuertas obturadoras con láminas de metal de latas o cartón, accionadas por pequeños solenoides recuperados de electrodomésticos o impresoras.",
+                "hybridization": "Su arquitectura modular por octavas es ideal para replicarse en sóftwer de procesamiento visual en tiempo real. Cada octava se modela como un módulo proyector virtual independiente donde las notas controlan máscaras cromáticas instantáneas (obturadores virtuales), mientras que un controlador MIDI continuo opera la apertura de un diafragma iris digital emulando el pedal de expresión.",
+                "methodology": "Introduce una metodología de centralización óptica y segmentación mecánica del espectro lumínico. Reemplaza la dispersión de múltiples bombillas por una lógica de proyección focalizada con control dinámico de apertura global, aportando un modelo de diseño de hardware eficiente y scalado para la escena audiovisual contemporánea.",
+                "images": [
+                    "imagenes/hector-1930-1.png",
+                    "imagenes/hector-1930-2.png"
+                ]
+            },
+            {
+                "year": 1931,
+                "author": "Richard M. Craig",
+                "reference": "Patente estadounidense US1790903, publicada el 3 de febrero de 1931. Título: \"Órgano de color para radio\".",
+                "keywords": "Órgano de color para radio, lengüetas vibratorias, bobina de resistencia, lámparas de colores, interruptores sensibles al altavoz.",
+                "objective": "Desplegar de forma económica luces de colores correspondientes a las frecuencias acústicas emitidas por un receptor de radio, integrando el sistema en su propio gabinete.",
+                "technology": "Un mueble de radio aloja lámparas frente a una pantalla translúcida, activadas por conmutadores excitados por las vibraciones físicas del altavoz. Lengüetas afinadas cierran contactos eléctricos conectados a una bobina de resistencia que distribuye la corriente para regular el brillo o mezclar colores adyacentes.",
+                "loutek": "Idóneo para el hackeo de hardware obsoleto (zombie media) e instrumentación acústica, construyendo interruptores mecánicos con cuerdas de piano o lengüetas de metal recuperadas que vibren por simpatía ante un transductor, conectadas a arreglos de lámparas LED y resistencias variables caseras.",
+                "hybridization": "Invita a implementar un algoritmo de análisis de audio por bandas de frecuencia (FFT) en entornos como Max/MSP o p5.js, donde los picos de amplitud realicen transiciones de color (crossfades) y distribuyan la intensidad luminosa emulando el comportamiento eléctrico de la bobina de resistencia original.",
+                "methodology": "Desplaza la interpretación cromática manual del músico hacia una automatización basada en la respuesta física del entorno acústico. Aporta una metodología para diseñar interfaces sinestésicas automatizadas que transforman la señal de un medio de comunicación en variaciones espaciales de luz y mezclas analógicas de color.",
+                "images": [
+                    "imagenes/craig-1931-1.png"
+                ]
+            },
+            {
+                "year": 1932,
+                "author": "Clinton W. Hough",
+                "reference": "Patente estadounidense US1891216, publicada el 13 de diciembre de 1932. Título: \"Sistema para proyectar luz en colores variantes\".",
+                "keywords": "Haces de luz superpuestos, filtros cromáticos giratorios, pantallas de color controladas por teclado, control de luz por audiofrecuencia, máquina de patrones.",
+                "objective": "Proyectar haces superpuestos de luz en colores dinámicos mediante controles manuales y automatizaciones reactivas al ritmo e intensidad de corrientes de audio.",
+                "technology": "Múltiples proyectores lanzan haces superpuestos a través de pantallas de color rotatorias, filtros accionados por palancas de teclado y obturadores reactivos a audiofrecuencias. Suma una máquina de patrones, plato giratorio, lentes de distorsión y un tubo caleidoscópico para alterar la geometría lumínica.",
+                "loutek": "Altamente viable para laboratorios de experimentación óptica ensamblando proyectores caseros, filtros de acetato, obturadores de chapa metálica, engranajes sinfín y motores de desecho. Permite hibridar reproductores de sonido con mecanismos ópticos rudimentarios para modular físicamente la luz mediante la vibración de bobinas.",
+                "hybridization": "Propone desarrollar un sistema de síntesis visual multihaz en entornos informáticos (Jitter, p5.js o shaders de GLSL). Permite emular los filtros rotatorios, el control por teclado y los obturadores de audiofrecuencia mediante capas digitales superpuestas, máscaras con desplazamiento (scroll) e interpolaciones basadas en la amplitud del sonido.",
+                "methodology": "Proporciona un marco metodológico exhaustivo para performances que integran la improvisación manual con la automatización audio-reactiva en proyecciones complejas. Destaca por incorporar técnicas de deformación geométrica, inversión secuencial y documentación fotográfica de las composiciones lumínicas con fines creativos y pedagógicos.",
+                "images": [
+                    "imagenes/hough-1932-1.png",
+                    "imagenes/hough-1932-2.png",
+                    "imagenes/hough-1932-3.png",
+                    "imagenes/hough-1932-4.png",
+                    "imagenes/hough-1932-5.png",
+                    "imagenes/hough-1932-6.png",
+                    "imagenes/hough-1932-7.png",
+                    "imagenes/hough-1932-8.png",
+                    "imagenes/hough-1932-9.png"
+                ]
+            },
+            {
+                "year": 1933,
+                "author": "Thomas Wilfred",
+                "reference": "Patente estadounidense US1908203, publicada el 9 de mayo de 1933. Título: \"Pantalla de proyección lumínica\".",
+                "keywords": "Lentes cilíndricas, rendijas verticales, haces superpuestos, ilusión de columna tridimensional, pantalla de color.",
+                "objective": "Proyectar formas arquitectónicas lumínicas con gradaciones de intensidad que simulan volumen e ilusión de tridimensionalidad en superficies planas.",
+                "technology": "Una fuente de luz proyecta a través de una hilera de varillas de vidrio cilíndricas y luego pasa por una partición con rendijas verticales. Los haces se superponen en la pantalla receptora, concentrando la intensidad en el centro y desvaneciéndose hacia los bordes.",
+                "loutek": "Altamente factible para réplicas ópticas de bajo costo recolectando tubos transparentes de bolígrafos, varillas acrílicas de persianas o botellas cilíndricas de vidrio. La partición ranurada se corta fácilmente en cartón opaco y se ilumina con linternas LED o tubos de luz fluorescente recuperados.",
+                "hybridization": "Propone programar generadores visuales en Max/MSP o GLSL que utilicen mapas de degradado y funciones exponenciales para atenuar la luz desde un eje central hacia los extremos. Permite diseñar columnas, fondos cromáticos o volúmenes arquitectónicos virtuales que reaccionen en tiempo real a frecuencias de audio o datos interactivos.",
+                "methodology": "Aporta un método de diseño espacial basado en la superposición gradual y la difracción física de la luz para generar volumetrías ficticias. Es un recurso metodológico valioso para intervenciones escenográficas y performances lumínicas inmersivas que exploran la ilusión óptica analógica sobre el espacio físico.",
+                "images": [
+                    "imagenes/wilfred-1933-1.png"
+                ]
+            },
+            {
+                "year": 1934,
+                "author": "Thomas Wilfred",
+                "reference": "Patente estadounidense US1973454, publicada el 11 de septiembre de 1934. Título: \"Aparato de exhibición lumínica\".",
+                "keywords": "Película móvil multicanal, sincronización sonido-luz, lámparas incandescentes móviles, filtros cromáticos por zonas, proyección por reflector o lente.",
+                "objective": "Producir automáticamente sonido y proyecciones lumínico-cromáticas perfectamente sincronizadas a partir de un único registro o soporte continuo.",
+                "technology": "Una película o banda con pista sonora y pistas lumínicas avanza continuamente frente a un sistema óptico; las variaciones de densidad, ancho, forma y color modulan la luz, mientras un mecanismo desplaza las lámparas lateral y longitudinalmente para generar alteraciones evolutivas de la imagen.",
+                "loutek": "Reconstruible mediante el hackeo de proyectores analógicos en desuso, bandas de acetato pintadas a mano, motores de pasos lentos, poleas y filtros RGB domésticos, rescatando el principio de modulación física de fuentes de luz mediante el arrastre continuo de bandas transparentes u opacas.",
+                "hybridization": "Propone diseñar un secuenciador audiovisual multicanal en Max/MSP o p5.js donde una pista de audio y canales de control de automatización gobiernen el brillo, máscaras dinámicas y el desplazamiento bidimensional de gráficos vectoriales, mapeando la opacidad de los carriles hacia mezclas cromáticas digitales.",
+                "methodology": "Ofrece un modelo para estructurar instalaciones intermediales basadas en una partitura material única que unifica sonido, color y espacio. Permite experimentar con la programación lumínica desde una aproximación física y performativa de la arqueología de los medios, sin ocultar los engranajes ópticos.",
+                "images": [
+                    "imagenes/wilfred-1934-1.png"
+                ]
+            },
+            {
+                "year": 1938,
+                "author": "Ernest Nanfeldt",
+                "reference": "Patente estadounidense US2118264, publicada el 24 de mayo de 1938. Título: \"Medios de exhibición para proyección de luz\".",
+                "keywords": "Efectos de luz superpuestos, miembro de transmisión lumínica giratorio, sectores diametralmente opuestos, tubos de proyección con espejos, circuitos de lámparas alternantes.",
+                "objective": "Producir efectos cromáticos y lumínicos compuestos, cambiantes y superpuestos sobre superficies receptoras para exhibiciones públicas o artísticas.",
+                "technology": "Dos fuentes de luz con reflectores atraviesan un disco giratorio segmentado con diferentes diseños y colores. Los haces pasan por tubos de proyección equipados con espejos planos internos para generar reflexiones múltiples, reuniéndose y superponiéndose de forma continua en una pantalla común.",
+                "loutek": "Reconstruible mediante el hackeo de tubos de cartón o plástico revestidos internamente con espejos planos domésticos o láminas reflectantes de descarte. El disco giratorio se puede fabricar con acrílico, baquelita o plástico transparente calado, acoplado a un motor simple con poleas y levas mecánicas.",
+                "hybridization": "Permite programar un entorno interactivo de doble canal que simule la rotación de un disco de control compartido con sectores cromáticos de opacidad variable. Los tubos de espejos se emulan mediante algoritmos de repetición simétrica y texturas de caleidoscopio digital, alternando las fuentes luminosas mediante curvas de automatización.",
+                "methodology": "Aporta una metodología analógica para generar imágenes complejas por superposición óptica y multiplicación reflexiva. Su diseño técnico enseña a realizar transiciones visuales fluidas (crossfades mecánicos) mediante superficies de leva que se solapan, asegurando la continuidad perceptiva en instalaciones cinéticas.",
+                "images": [
+                    "imagenes/nanfeldt-1938-1.png",
+                    "imagenes/nanfeldt-1938-2.png",
+                    "imagenes/nanfeldt-1938-3.png"
+                ]
+            },
+            {
+                "year": 1942,
+                "author": "Cecil A. Stokes",
+                "reference": "Patente estadounidense US2292172, publicada el 4 de agosto de 1942. Título: \"Proceso y aparato para producir ritmo musical en color\".",
+                "keywords": "Ritmo musical en color, placas polarizadoras rotatorias, placas de tinte, diapositivas de medio cristalizado, fusión por obturador.",
+                "objective": "Reproducir el ritmo y la dinámica musical de manera sincronizada mediante proyecciones de luz en movimiento y transiciones cromáticas continuas.",
+                "technology": "Dos proyectores con fuentes intensas de luz utilizan diapositivas de medios cristalizados, filtros polarizadores fijos y placas polarizadoras rotatorias que giran en sentidos opuestos junto a filtros de tinte. Manivelas operan obturadores mecánicos para alternar y fusionar los haces coincidentes sobre la pantalla.",
+                "loutek": "Excelente para experimentar con geles de color, películas de plástico translúcido, celofán, mica y filtros polarizadores recuperados de pantallas LCD rotas. Las transiciones se controlan construyendo sistemas de obturación de guillotina o persiana manual, accionados mecánicamente por ejes y correas simples.",
+                "hybridization": "Sugiere estructurar un sistema interactivo de dos canales digitales donde se simule el desfase óptico de la luz polarizada mediante la rotación matemática de matrices de color. Permite vincular segmentos temporales de piezas sonoras a la generación automática de texturas orgánicas o configuraciones geométricas de tipo cristalino.",
+                "methodology": "Establece una metodología rigurosa para capturar y cristalizar materialmente el ritmo musical en soportes visuales analógicos. Ofrece un modelo performativo para la mezcla continua de haces de luz, eliminando las rupturas perceptivas en instalaciones y performances abstractas de visualización sonora.",
+                "images": [
+                    "imagenes/stokes-1942-1.png",
+                    "imagenes/stokes-1942-2.png"
+                ]
+            },
+            {
+                "year": 1955,
+                "author": "Oskar Fischinger",
+                "reference": "Patente estadounidense US2707103, publicada el 26 de abril de 1955. Título: \"Dispositivo para producir efectos de luz\".",
+                "keywords": "Membrana elástica tensa, protuberancias, haces rasantes, rueda de color, fluorescencia.",
+                "objective": "Permitir que un intérprete produzca sucesiones de efectos lumínicos artísticos en tiempo real mediante la proyección sobre relieves mecánicos cambiantes.",
+                "technology": "Una membrana elástica y flexible se tensa en un marco. Fuentes de luz situadas en los bordes emiten haces que viajan de forma paralela y rasante a la superficie plana, volviéndose visibles únicamente cuando el intérprete deforma la membrana creando relieves o protuberancias que interceptan la luz.",
+                "loutek": "Altamente idóneo para la construcción de interfaces táctiles analógicas tensando membranas de caucho, látex o telas elásticas sobre marcos de madera. Se ilumina lateralmente con linternas LED potentes acopladas a filtros cromáticos artesanales, aplicando pintura fluorescente para resaltar los relieves al ser presionados manualmente.",
+                "hybridization": "Propone emular el dispositivo mediante mapas de desplazamiento (displacement maps) o campos de altura (height fields) en p5.js o shaders de GLSL que intercepten fuentes vectoriales de luz lateral. El sistema se puede conectar a cámaras de profundidad (tipo Kinect) para traducir deformaciones físicas corporales en luz estratificada interactiva.",
+                "methodology": "Introduce un modelo metodológico radical que subvierte la proyección frontal y transforma la pantalla en una interfaz háptica y percusiva. Enseña a concebir la generación de imágenes como un acto corporal y escultórico, donde el relieve material, la luz rasante del borde y el gesto físico constituyen una unidad compositiva.",
+                "images": [
+                    "imagenes/fischinger-1955-1.png",
+                    "imagenes/fischinger-1955-2.png"
+                ]
+            }
+        ];
+
+        // Lógica de agrupar por año (Beeswarm)
+        const yearCounts = {};
+        patentData.forEach(d => {
+            yearCounts[d.year] = (yearCounts[d.year] || 0) + 1;
+            d.verticalOffset = yearCounts[d.year];
+        });
+
+        const width = 960;
+        const height = 180;
+        const margin = { top: 20, right: 30, bottom: 40, left: 30 };
+
+        const svg = d3.select("#timeline-container")
+                      .append("svg")
+                      .attr("width", "100%")
+                      .attr("height", height)
+                      .attr("viewBox", `0 0 ${width} ${height}`);
+
+        const xScale = d3.scaleLinear()
+                         .domain([1870, 1960])
+                         .range([margin.left, width - margin.right]);
+
+        const xAxis = d3.axisBottom(xScale)
+                        .tickFormat(d3.format("d"))
+                        .tickValues(d3.range(1870, 1961, 10));
+
+        svg.append("g")
+           .attr("transform", `translate(0, ${height - margin.bottom})`)
+           .call(xAxis);
+
+        const tooltip = d3.select("#tooltip");
+
+        const nodes = svg.selectAll("circle")
+                         .data(patentData)
+                         .enter()
+                         .append("circle")
+                         .attr("class", "node")
+                         .attr("cx", d => xScale(d.year))
+                         .attr("cy", d => (height - margin.bottom) - (d.verticalOffset * 25))
+                         .attr("r", 8)
+                         .on("mouseover", function(event, d) {
+                             tooltip.transition().duration(200).style("opacity", .9);
+                             tooltip.html(`${d.year} - ${d.author}`)
+                                    .style("left", (event.pageX + 10) + "px")
+                                    .style("top", (event.pageY - 28) + "px");
+                         })
+                         .on("mouseout", function() {
+                             tooltip.transition().duration(500).style("opacity", 0);
+                         })
+                         .on("click", function(event, d) {
+                             d3.selectAll(".node").classed("active", false);
+                             d3.select(this).classed("active", true);
+                             updatePanel(d);
+                         });
+
+        let currentData = null;
+
+        function updatePanel(d) {
+            currentData = d;
+            document.getElementById("default-message").style.display = "none";
+            document.getElementById("patent-content").style.display = "block";
+            
+            document.getElementById("patent-year-author").innerText = `${d.year} — ${d.author}`;
+            document.getElementById("patent-ref").innerText = d.reference;
+            
+            // --- NUEVA LÓGICA DE GALERÍA DE IMÁGENES ---
+            const gallery = document.getElementById("patent-gallery");
+            const mainImage = document.getElementById("patent-main-image");
+            const thumbnailsContainer = document.getElementById("patent-thumbnails");
+            
+            if (d.images && d.images.length > 0) {
+                gallery.style.display = "block";
+                mainImage.src = d.images[0]; // Mostrar la primera por defecto
+                thumbnailsContainer.innerHTML = ""; // Limpiar miniaturas anteriores
+                
+                // Generar los botones de miniatura
+                d.images.forEach((imgSrc, index) => {
+                    const thumbBtn = document.createElement("button");
+                    thumbBtn.className = `thumb-btn ${index === 0 ? "active" : ""}`;
+                    thumbBtn.innerHTML = `<img src="${imgSrc}" alt="Miniatura ${index + 1}">`;
+                    
+                    // Lógica para hacer clic en la miniatura y cambiar la imagen grande
+                    thumbBtn.addEventListener("click", function() {
+                        mainImage.src = imgSrc;
+                        // Actualizar qué botón se ve seleccionado
+                        document.querySelectorAll(".thumb-btn").forEach(btn => btn.classList.remove("active"));
+                        this.classList.add("active");
+                    });
+                    
+                    thumbnailsContainer.appendChild(thumbBtn);
+                });
+            } else {
+                // Si no hay imágenes, ocultar el bloque
+                gallery.style.display = "none";
+            }
+            // -------------------------------------------
+
+            const activeTab = document.querySelector(".tab-btn.active").getAttribute("data-target");
+            renderTabContent(activeTab);
+        }
+
+        function renderTabContent(tabId) {
+            if(!currentData) return;
+            const contentDiv = document.getElementById("tab-content");
+            contentDiv.style.opacity = 0; 
+            
+            setTimeout(() => {
+                contentDiv.innerText = currentData[tabId];
+                contentDiv.style.opacity = 1; 
+            }, 150);
+        }
+
+        document.querySelectorAll(".tab-btn").forEach(btn => {
+            btn.addEventListener("click", function() {
+                document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+                this.classList.add("active");
+                renderTabContent(this.getAttribute("data-target"));
+            });
+        });
+        
+        // Activar el primer nodo por defecto una vez cargado todo
+        if (nodes.nodes().length > 0) {
+            d3.select(nodes.nodes()[0]).classed("active", true);
+            updatePanel(patentData[0]);
+        }
+    </script>
+</body>
+</html>
